@@ -30,8 +30,9 @@ export const SITE_CONFIG = {
   },
   social: {
     // NOTE: placeholder URLs — replace with the brand's real pages.
-    facebook: "https://www.facebook.com/",
+    facebook: "https://www.facebook.com/share/1Z3PGbmKxy/",
     instagram: "https://www.instagram.com/jia.store11/?utm_source=ig_web_button_share_sheet",
+    tiktok: "https://www.tiktok.com/@jia.store11?_r=1&_t=ZS-9Bvd6B5RTIi",
   },
   delivery: {
     standardFee: 60,
