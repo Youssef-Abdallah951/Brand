@@ -3,7 +3,7 @@
  * data integrity beats offline comfort for a COD storefront. Pages are
  * network-first with a cached "/" offline fallback.
  */
-const VERSION = "jia-media-v3";
+const VERSION = "jia-media-v4";
 const PRECACHE = ["/", "/manifest.webmanifest", "/logo.png", "/jia%20white-mode.png", "/jia%20dark-mode.png", "/images/hero.webp", "/images/hero.jpg", "/images/placeholder.jpg"];
 
 self.addEventListener("install", (e) => {
@@ -29,20 +29,31 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== self.location.origin) return; // API + CDN images: never touch
 
   if (req.mode === "navigate") {
-    e.respondWith(fetch(req).catch(() => caches.match("/")));
+    e.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put("/", copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match("/")),
+    );
     return;
   }
   if (url.pathname.startsWith("/assets/")) {
     e.respondWith(
-      caches.match(req).then(
-        (hit) =>
-          hit ||
-          fetch(req).then((res) => {
+      caches.match(req).then((hit) => {
+        if (hit && hit.ok) return hit;
+        return fetch(req).then((res) => {
+          if (res && res.ok) {
             const copy = res.clone();
             caches.open(VERSION).then((c) => c.put(req, copy));
-            return res;
-          }),
-      ),
+          }
+          return res;
+        });
+      }),
     );
   }
 });
