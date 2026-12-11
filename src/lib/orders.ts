@@ -73,7 +73,7 @@ function generateLocalOrderNumber(): string {
 
 /** Arabic-first order summary for the store's admin number. Arabic content
  *  is preserved verbatim — encodeURIComponent at the wa.me link boundary. */
-export function buildOrderWhatsAppMessage(order: Order, lang: "ar" | "en" = "ar"): string {
+export function buildOrderWhatsAppMessage(order: Order, lang: "ar" | "en" = "en"): string {
   const paymentLabel =
     order.paymentMethod === "instapay"
       ? "InstaPay"
@@ -190,7 +190,7 @@ export function buildOrderWhatsAppMessage(order: Order, lang: "ar" | "en" = "ar"
   return lines.join("\n");
 }
 
-export function orderWhatsAppLink(order: Order, lang: "ar" | "en" = "ar"): string {
+export function orderWhatsAppLink(order: Order, lang: "ar" | "en" = "en"): string {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(buildOrderWhatsAppMessage(order, lang))}`;
 }
 

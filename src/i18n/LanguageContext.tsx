@@ -5,15 +5,16 @@ const LanguageContext = createContext<{
   lang: Lang;
   setLang: (l: Lang) => void;
   dir: "rtl" | "ltr";
-}>({ lang: "ar", setLang: () => {}, dir: "rtl" });
+}>({ lang: "en", setLang: () => {}, dir: "ltr" });
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(() => {
     try {
       const saved = localStorage.getItem("lumiere_lang");
-      return saved === "en" || saved === "ar" ? saved : "ar";
+      if (saved === "ar" || saved === "en") return saved;
+      return "en";
     } catch {
-      return "ar";
+      return "en";
     }
   });
   const setLang = (l: Lang) => {

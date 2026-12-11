@@ -1,5 +1,5 @@
 ﻿<!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -23,13 +23,14 @@
         document.head.appendChild(pl);
         // Language mirror: html[dir/lang] set early to the saved preference so
         // RTL/LTR and fonts are correct from the very first paint.
-        var lang = "ar";
-        try { lang = localStorage.getItem("lumiere_lang") === "en" ? "en" : "ar"; } catch (e2) {}
+        // Default is English; only restore Arabic if the visitor explicitly chose it.
+        var lang = "en";
+        try { var saved = localStorage.getItem("lumiere_lang"); if (saved === "ar" || saved === "en") lang = saved; } catch (e2) {}
         document.documentElement.lang = lang;
-        document.documentElement.dir = lang === "en" ? "ltr" : "rtl";
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
       } catch (e) {}
     </script>
-    <title>Jia | Silk &amp; Essentials — حجابات رائعة، دفع عند الاستلام</title>
+    <title>Jia | Silk &amp; Essentials</title>
     <meta name="description" content="Jia Silk & Essentials — حجابات شيفون ومودال وساتان بجودة فاخرة، إكسسوارات هادئة وعلب هدايا أنيقة. توصيل سريع لكل محافظات مصر والدفع عند الاستلام." />
     <meta property="og:title" content="Jia | Silk & Essentials — الحجاب… بأرقى نسخته" />
     <meta property="og:description" content="شيفون رايق ومودال حريري وساتان لامع — تفاصيل مدروسة وأناقة يومية، توصلك لكل مصر مع الدفع عند الاستلام." />
