@@ -13,7 +13,6 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'react', test: /node_modules\/react(-dom|-router|-router-dom)?[/-]|node_modules\/scheduler\//, priority: 20 },
-            { name: 'supabase', test: /node_modules\/@supabase[/-]/, priority: 10 },
           ],
         },
       },

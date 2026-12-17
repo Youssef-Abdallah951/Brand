@@ -7,7 +7,6 @@ import { DEFAULT_HIJAB_PRICE, DEFAULT_HIJAB_STOCK } from "./config";
 // image-by-image: hijab / modest fashion / fabric / gift shots only — no
 // makeup or beauty content). Credits: public/image-credits.md.
 // Replace with real product photography here only; every catalog consumer
-// reads images from this file (or Supabase `product_images` when configured).
 // ---------------------------------------------------------------------------
 
 export const SEED_CATEGORIES: Category[] = [

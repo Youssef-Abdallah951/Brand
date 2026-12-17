@@ -19,13 +19,11 @@ export default function OrderSuccess() {
   const { lang } = useLang();
   const { state } = useLocation();
   const [params] = useSearchParams();
-  // Supabase is the source of truth; this page only displays what checkout
-  // just created (passed via router state). A refresh keeps the order number
-  // via the ?order= param; full item details are transient by design.
+  // This page displays the order checkout just created (passed via router state).
+  // A refresh keeps the order number via the ?order= param; the full summary is
+  // restored from browser-local storage when available (same browser/device only).
   const s = (state as SuccessState | null) ?? null;
   const orderNumber = s?.orderNumber ?? params.get("order") ?? "";
-  // Local orders (no-Supabase mode) live in localStorage — a refresh or a
-  // reopened ?order= link restores the full summary from there.
   const restored = useMemo(
     () => (orderNumber && !s ? getLocalOrder(orderNumber) : null),
     [orderNumber, s],
@@ -33,7 +31,7 @@ export default function OrderSuccess() {
   const snap = s ?? (restored as SuccessState | null);
 
   // Full snapshot (fresh checkout or a stored local order) → real WhatsApp
-  // order message sent to the store's admin number. Degraded view (only
+  // order message sent to the store's WhatsApp number. Degraded view (only
   // ?order= in server mode after a refresh) → generic WhatsApp contact link.
   // keep snap for display; no external handoff needed
   if (!orderNumber) {
@@ -97,7 +95,7 @@ export default function OrderSuccess() {
           </div>
         )}
         <a
-          href={SITE_CONFIG.admin.whatsappLink}
+          href={SITE_CONFIG.store.whatsappLink}
           target="_blank"
           rel="noreferrer"
           className="rounded-2xl bg-[#23b26b]/95 border border-[#23b26b] text-white font-bold min-h-[50px] leading-[3rem] text-center btn-press inline-flex items-center justify-center gap-2"
@@ -106,7 +104,7 @@ export default function OrderSuccess() {
         </a>
         <Link to="/shop" className="rounded-2xl border border-ink dark:border-[#f3ede3] text-ink dark:text-[#f3ede3] hover:bg-sand dark:hover:bg-[#201a15] font-bold min-h-[50px] leading-[3rem] text-center btn-press transition">{t("continueShopping", lang)}</Link>
         <div className="text-center text-sm text-mute dark:text-[#a89f92] mt-2">
-          {lang === "ar" ? "تحتاجي مساعدة؟" : "Need help?"} <a className="font-bold text-bronze-deep dark:text-bronze underline-offset-4 hover:underline" href={SITE_CONFIG.admin.telLink} dir="ltr">{SITE_CONFIG.admin.phoneLocal}</a>
+          {lang === "ar" ? "تحتاجي مساعدة؟" : "Need help?"} <a className="font-bold text-bronze-deep dark:text-bronze underline-offset-4 hover:underline" href={SITE_CONFIG.store.telLink} dir="ltr">{SITE_CONFIG.store.phoneLocal}</a>
         </div>
       </div>
     </main>

@@ -1,5 +1,5 @@
 /**
- * Valid image sources are direct https:// URLs (Supabase / admin-provided)
+ * Valid image sources are direct https:// URLs or local /images/ paths
  * or local site paths ("/images/..." files bundled in public/images).
  */
 export function isDirectImageUrl(u: unknown): u is string {
@@ -32,8 +32,8 @@ export function firstProductImage(
   return "";
 }
 
-// Curated local fallback per category slug — used ONLY when the Supabase
-// `categories.image` value is missing. Supabase stays the source of truth:
+// Curated local fallback per category slug — used ONLY when a category
+// image value is missing:
 // a stored URL always wins. Files live in public/images (WebP with JPG
 // duplicates; onError chains swap WebP → JPG before giving up). Content was
 // verified image-by-image: hijab / modest-fashion / fabric / gift shots only.
@@ -54,7 +54,7 @@ export function categoryFallbackUrl(slug: unknown): string {
 }
 
 /**
- * Resolved tile image for a category: stored Supabase `image` first,
+ * Resolved tile image for a category: stored `image` first,
  * curated slug fallback otherwise (local branded assets).
  */
 export function categoryImageUrl(image: unknown, slug: unknown): string {

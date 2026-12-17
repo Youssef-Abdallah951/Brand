@@ -1,6 +1,6 @@
 // Coupon configuration — EDIT HERE ONLY (percent | fixed, expiry, min spend).
 // Customer-facing coupon redemption is disabled (no form in cart/checkout);
-// this list exists for the admin dashboard catalog of promo codes. Any stored
+// this list exists for the storefront promo code catalog. Any stored
 // order keeps its own discount field in the DB.
 export interface Coupon {
   code: string;

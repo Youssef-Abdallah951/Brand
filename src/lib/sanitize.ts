@@ -1,5 +1,5 @@
 /** Customer-provided free text (gift notes, comments) is stored on orders and
- *  may be displayed to admins/staff. React already escapes on render; this is
+ *  may be displayed in the UI. React already escapes on render; this is
  *  defense in depth at the data layer: no control characters, no markup,
  *  collapsible whitespace, hard length cap. */
 export function sanitizeText(raw: string, max = 300): string {

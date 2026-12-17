@@ -19,7 +19,7 @@ export function productImage(p: Product, idx = 0): string {
 /**
  * Graceful <img> failure chain:
  *   WebP → same-name JPG (public/images keeps a duplicate) → branded
- *   placeholder → hide. Remote Supabase URLs go straight to the placeholder.
+ *   placeholder → hide. Remote URLs go straight to the placeholder.
  * The card behind keeps its tinted background in every case.
  */
 export function onImgError(e: React.SyntheticEvent<HTMLImageElement>): void {

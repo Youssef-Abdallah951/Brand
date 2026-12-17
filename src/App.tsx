@@ -25,12 +25,6 @@ const Wishlist = lazy(() => import("./pages/Wishlist"));
 const CategoriesPage = lazy(() =>
   import("./pages/Contact").then((m) => ({ default: m.CategoriesPage })),
 );
-const AdminDashboard = lazy(() =>
-  import("./pages/Admin").then((m) => ({ default: m.AdminDashboard })),
-);
-const AdminLogin = lazy(() =>
-  import("./pages/Admin").then((m) => ({ default: m.AdminLogin })),
-);
 const NotFound = lazy(() => import("./pages/NotFound"));
 const ShippingPolicy = lazy(() =>
   import("./pages/Legal").then((m) => ({ default: m.ShippingPolicy })),
@@ -67,18 +61,6 @@ function Shell() {
   );
 }
 
-function AdminLayout() {
-  return (
-    <div className="min-h-screen bg-white dark:bg-black text-ink dark:text-[#f3ede3]">
-      <ErrorBoundary title="Admin error" action="Retry">
-        <Suspense fallback={<PageLoader />}>
-          <Outlet />
-        </Suspense>
-      </ErrorBoundary>
-      <Toasts />
-    </div>
-  );
-}
 
 function PageviewProbe() {
   const location = useLocation();
@@ -123,10 +105,6 @@ export default function App() {
                 <Route path="/terms" element={<TermsOfUse />} />
                 <Route path="/faq" element={<FaqPage />} />
                 <Route path="*" element={<NotFound />} />
-              </Route>
-              <Route element={<AdminLayout />}>
-                <Route path="/admin" element={<AdminDashboard />} />
-                <Route path="/admin/login" element={<AdminLogin />} />
               </Route>
             </Routes>
           </BrowserRouter>

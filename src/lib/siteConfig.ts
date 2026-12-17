@@ -1,5 +1,5 @@
-// Centralized site / admin configuration.
-// The admin number is edited in ../config.ts (WHATSAPP_NUMBER) — this file
+// Centralized site configuration.
+// The store WhatsApp/phone number is edited in ../config.ts (WHATSAPP_NUMBER).
 // imports it so there is exactly one place to change.
 import { WHATSAPP_NUMBER } from "./config";
 
@@ -10,21 +10,21 @@ export const SITE_CONFIG = {
     taglineEn: "Silk & Essentials",
     taglineAr: "Silk & Essentials",
   },
-  admin: {
+  store: {
     // Local format
     phoneLocal: "01018340567",
     // International digits without + (single source: WHATSAPP_NUMBER in config.ts)
     phoneIntl: WHATSAPP_NUMBER,
     get whatsappLink(): string {
-      return `https://wa.me/${SITE_CONFIG.admin.phoneIntl}`;
+      return `https://wa.me/${SITE_CONFIG.store.phoneIntl}`;
     },
     get telLink(): string {
-      return `tel:+${SITE_CONFIG.admin.phoneIntl}`;
+      return `tel:+${SITE_CONFIG.store.phoneIntl}`;
     },
     // Default chat message
     defaultChatMessageEn: "Hello Jia! I need help with my order.",
     defaultChatMessageAr: "أهلاً Jia! محتاجة مساعدة في الطلب بتاعي.",
-    // Admin-only display affordance: products at/below this stock get a
+    // Display affordance: products at/below this stock get a
     // low-stock badge in the dashboard.
     lowStock: 5,
   },
@@ -46,13 +46,13 @@ export const SITE_CONFIG = {
 } as const;
 
 export function whatsappLinkWithMessage(message: string): string {
-  return `${SITE_CONFIG.admin.whatsappLink}?text=${encodeURIComponent(message)}`;
+  return `${SITE_CONFIG.store.whatsappLink}?text=${encodeURIComponent(message)}`;
 }
 
 export function generalWhatsAppLink(lang: "ar" | "en"): string {
   const msg =
     lang === "ar"
-      ? SITE_CONFIG.admin.defaultChatMessageAr
-      : SITE_CONFIG.admin.defaultChatMessageEn;
+      ? SITE_CONFIG.store.defaultChatMessageAr
+      : SITE_CONFIG.store.defaultChatMessageEn;
   return whatsappLinkWithMessage(msg);
 }

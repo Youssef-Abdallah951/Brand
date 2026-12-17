@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CartItem, Category, DeliveryZone, Product } from "../lib/types";
 import { SEED_PRODUCTS, SEED_ZONES, SEED_CATEGORIES } from "../lib/data";
-import { fetchCategoriesRemote, fetchProductsRemote, fetchZonesRemote, isSupabaseConfigured } from "../lib/supabase";
 import { useLang } from "../i18n/LanguageContext";
 
 interface Toast { id: number; msg: string }
@@ -47,57 +46,20 @@ export function lineId(productId: string, color?: string): string {
 }
 
 export function ShopProvider({ children }: { children: ReactNode }) {
-  // Seed renders instantly; remote replaces it when Supabase is configured.
-  // Seed is a render fallback only — order storage is Supabase-only.
+  // Frontend-only catalog: products/categories/zones come from local seed data.
   const { lang } = useLang();
-  const [products, setProducts] = useState<Product[]>(SEED_PRODUCTS);
-  const [productsLoading, setProductsLoading] = useState(isSupabaseConfigured);
-  const [productsError, setProductsError] = useState<string | null>(null);
-  // Remote categories replace the seed list when Supabase is configured;
-  // seed stays as instant fallback (ids double as categoryId mapping).
-  const [categories, setCategories] = useState<Category[]>(SEED_CATEGORIES);
-  const [zones, setZones] = useState<DeliveryZone[]>(SEED_ZONES);
+  const [products] = useState<Product[]>(SEED_PRODUCTS);
+  const [productsLoading] = useState(false);
+  const [productsError] = useState<string | null>(null);
+  const [categories] = useState<Category[]>(SEED_CATEGORIES);
+  const [zones] = useState<DeliveryZone[]>(SEED_ZONES);
   const [cart, setCart] = useState<CartItem[]>(() => readJSON("lumiere_cart", []));
   const [wishlist, setWishlist] = useState<string[]>(() => readJSON("lumiere_wish", []));
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [quickView, setQuickView] = useState<Product | null>(null);
-  const loadId = useRef(0);
 
-  const loadCatalog = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setProductsLoading(false);
-      setProductsError(null);
-      return;
-    }
-    const my = ++loadId.current;
-    setProductsLoading(true);
-    setProductsError(null);
-    try {
-      const [remote, remoteZones, remoteCats] = await Promise.all([
-        fetchProductsRemote(),
-        fetchZonesRemote(),
-        fetchCategoriesRemote(),
-      ]);
-      if (loadId.current !== my) return; // stale response — ignore
-      // null = request failed (keep seed so the site works, flag retry);
-      // [] = genuine empty catalog (show empty state, no error).
-      if (remote) setProducts(remote);
-      else setProductsError("catalog");
-      if (remoteZones && remoteZones.length) setZones(remoteZones);
-      if (remoteCats && remoteCats.length) setCategories(remoteCats);
-    } catch {
-      if (loadId.current !== my) return;
-      // Keep the seed list so the site stays usable; surface retry.
-      setProductsError("catalog");
-    } finally {
-      if (loadId.current === my) setProductsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadCatalog();
-  }, [loadCatalog]);
+  const reloadProducts = useCallback(() => {}, []);
 
   useEffect(() => {
     try { localStorage.setItem("lumiere_cart", JSON.stringify(cart)); } catch { /*noop*/ }
@@ -119,7 +81,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<ShopState>(() => ({
     products, productsLoading, productsError, categories, zones, cart, wishlist, toasts, pushToast,
-    reloadProducts: loadCatalog,
+    reloadProducts,
     cartCount: cart.reduce((s, c) => s + c.qty, 0),
     productById: (id) => products.find((p) => p.id === id || p.slug === id),
     addToCart: (id, qty = 1, notes, color) => {
@@ -141,7 +103,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       const had = cart.find((x) => lineId(x.productId, x.color) === lineId(id, color))?.qty ?? 0;
       if (stock > 0 && had + qty > stock) {
         const msg = lang === "ar"
-          ? `المتاح من المنتج ده ${stock} قطعة بس.`
+          ? `الكمية المتاحة من هذا المنتج ${stock} فقط.`
           : `Only ${stock} units of this item are in stock.`;
         pushToast(msg);
       }
@@ -152,7 +114,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       const stock = products.find((p) => p.id === prodId)?.stock ?? 99;
       if (qty > 0 && qty > stock) {
         const msg = lang === "ar"
-          ? `المتاح من المنتج ده ${stock} قطعة بس.`
+          ? `الكمية المتاحة من هذا المنتج ${stock} فقط.`
           : `Only ${stock} units of this item are in stock.`;
         pushToast(msg);
       }
@@ -172,7 +134,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       }, 0),
     toggleWish: (id) => setWishlist((w) => (w.includes(id) ? w.filter((x) => x !== id) : [...w, id])),
     cartOpen, setCartOpen, quickView, setQuickView,
-  }), [products, productsLoading, productsError, categories, zones, cart, wishlist, toasts, pushToast, loadCatalog, cartOpen, quickView, lang]);
+  }), [products, productsLoading, productsError, categories, zones, cart, wishlist, toasts, pushToast, reloadProducts, cartOpen, quickView, lang]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

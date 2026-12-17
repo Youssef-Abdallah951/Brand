@@ -16,7 +16,7 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
       </div>
       <p className="mt-8 text-xs text-mute/80 dark:text-[#8d8478] border-t border-line dark:border-[#2e2822] pt-4">
         لو عندك أي استفسار بخصوص السياسة دي، كلمينا على{" "}
-        <a href={SITE_CONFIG.admin.telLink} className="text-bronze underline underline-offset-4" dir="ltr">{SITE_CONFIG.admin.phoneLocal}</a>
+        <a href={SITE_CONFIG.store.telLink} className="text-bronze underline underline-offset-4" dir="ltr">{SITE_CONFIG.store.phoneLocal}</a>
       </p>
     </main>
   );

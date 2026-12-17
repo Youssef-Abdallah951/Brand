@@ -24,7 +24,7 @@ export default function Contact() {
       return;
     }
     window.open(
-      `${SITE_CONFIG.admin.whatsappLink}?text=${encodeURIComponent(`Name: ${name}\nMessage: ${msg}`)}`,
+      `${SITE_CONFIG.store.whatsappLink}?text=${encodeURIComponent(`Name: ${name}\nMessage: ${msg}`)}`,
       "_blank",
     );
     pushToast(lang === "ar" ? "رسالتك جاهزة على واتساب" : "Your message is ready via WhatsApp");
@@ -36,9 +36,10 @@ export default function Contact() {
       <div className="grid md:grid-cols-2 gap-5 mt-6">
         <Reveal tag="section" className="bg-cream dark:bg-[#191512] border border-line dark:border-[#2e2822] rounded-3xl p-6 soft-shadow grid gap-3 content-start">
           <div className="font-bold inline-flex items-center gap-1.5 text-ink dark:text-[#f3ede3]"><PhoneIcon className="w-4 h-4 text-bronze" /> {lang === "ar" ? "الهاتف" : "Phone"}</div>
-          <a href={SITE_CONFIG.admin.telLink} dir="ltr" className="text-xl font-extrabold text-bronze-deep dark:text-bronze underline-offset-4 hover:underline w-fit">{SITE_CONFIG.admin.phoneLocal}</a>
+          <a href={SITE_CONFIG.store.telLink} dir="ltr" className="text-xl font-extrabold text-bronze-deep dark:text-bronze underline-offset-4 hover:underline w-fit">{SITE_CONFIG.store.phoneLocal}</a>
+          <p className="text-xs text-mute dark:text-[#a89f92] leading-relaxed">{t("announcement", lang)}</p>
           <div className="grid grid-cols-2 gap-2.5 mt-2">
-            <a href={SITE_CONFIG.admin.telLink} className="min-h-[48px] rounded-full bg-ink text-[#f3ede3] font-bold py-3 text-center text-sm inline-flex items-center justify-center gap-1.5 hover:bg-bronze-deep transition btn-press"><PhoneIcon className="w-4 h-4" /> {t("callUs", lang)}</a>
+            <a href={SITE_CONFIG.store.telLink} className="min-h-[48px] rounded-full bg-ink text-[#f3ede3] font-bold py-3 text-center text-sm inline-flex items-center justify-center gap-1.5 hover:bg-bronze-deep transition btn-press"><PhoneIcon className="w-4 h-4" /> {t("callUs", lang)}</a>
             <a href={generalWhatsAppLink(lang)} target="_blank" rel="noreferrer" className="min-h-[48px] rounded-full bg-[#23b26b] text-white font-bold py-3 text-center text-sm inline-flex items-center justify-center gap-1.5 hover:brightness-95 transition btn-press"><ChatIcon className="w-4 h-4" /> {t("whatsappUs", lang)}</a>
           </div>
         </Reveal>

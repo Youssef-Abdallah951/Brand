@@ -1,36 +1,48 @@
 // ---------------------------------------------------------------------------
-// Order-creation adapter — the single entry point every order goes through.
-//
-// - Supabase env vars present → INSERTs through createOrderInSupabase
-//   (database = source of truth; the admin dashboard reads from there).
-// - No Supabase env (seed / preview / offline) → LOCAL mode: the order is
-//   stored in this browser's localStorage and the shopper is handed to
-//   WhatsApp with the complete order details, so the store receives it even
-//   without a backend. Checkout therefore never sees a "server unavailable"
-//   error — local mode always returns a success.
+// Frontend-only order creation (no backend/database).
+// The order is generated in the browser and stored in THIS browser's localStorage
+// as a convenience only (not shared, not central, not permanent). The shopper is
+// handed to WhatsApp with the full order details so the store receives it.
 // ---------------------------------------------------------------------------
-import { type CreateOrderInput } from "./supabase";
 import { WHATSAPP_NUMBER } from "./config";
 import type { Order } from "./types";
 
-export type OrderMode = "supabase" | "local";
+export interface CreateOrderInput {
+  firstName: string;
+  lastName: string;
+  // Customer contact is no longer collected at checkout — always "" for new orders.
+  whatsapp: string;
+  phone: string;
+  governorate: string;
+  area: string;
+  city: string;
+  address: string;
+  building: string;
+  apartment: string;
+  notes: string;
+  deliveryMethod: "standard" | "express";
+  items: Order["items"];
+  subtotal: number;
+  deliveryFee: number;
+  discount: number;
+  total: number;
+  // Payment
+  paymentMethod: "cod" | "instapay" | "vodafone_cash";
+  paymentRecipientNumber?: string;
+  senderPhone?: string;
+  transactionRef?: string;
+  paymentScreenshot?: string;
+}
 
 export interface CreateOrderResult {
   orderNumber: string;
-  mode: OrderMode;
-  // Full order snapshot. Complete in local mode; in supabase mode checkout
-  // keeps using its own validated snapshot (identical shape).
+  mode: "local";
   order: Order;
-  // Prefilled wa.me link in local mode ("" in supabase mode).
   whatsapp: string;
 }
 
 const STORAGE_KEY = "jia_orders_v1";
 const MAX_STORED = 50;
-
-export function isLocalOrderMode(): boolean {
-  return true;
-}
 
 function readAllLocalOrders(): Order[] {
   try {
@@ -59,8 +71,7 @@ export function getLocalOrder(orderNumber: string): Order | null {
   return readAllLocalOrders().find((o) => o.orderNumber === orderNumber) ?? null;
 }
 
-/** LM-XXXXXX — same shape as the Supabase path; validated against already
- *  stored local orders (retry on an astronomically rare 6-digit collision). */
+/** LM-XXXXXX — validated against already stored local orders (retry on collision). */
 function generateLocalOrderNumber(): string {
   const taken = new Set(readAllLocalOrders().map((o) => o.orderNumber));
   for (let i = 0; i < 250; i++) {
@@ -71,7 +82,7 @@ function generateLocalOrderNumber(): string {
   return `LM-${String(Date.now()).slice(-9)}`;
 }
 
-/** Arabic-first order summary for the store's admin number. Arabic content
+/** Arabic-first order summary for the store's WhatsApp number. Arabic content
  *  is preserved verbatim — encodeURIComponent at the wa.me link boundary. */
 export function buildOrderWhatsAppMessage(order: Order, lang: "ar" | "en" = "en"): string {
   const paymentLabel =
@@ -239,28 +250,3 @@ export async function createOrder(input: CreateOrderInput): Promise<CreateOrderR
   return { orderNumber: order.orderNumber, mode: "local", order, whatsapp: "" };
 }
 
-// Browser-local order store helpers (same browser/device only).
-export function getLocalOrders(): Order[] {
-  return readAllLocalOrders();
-}
-
-export function updateLocalOrder(orderNumber: string, patch: Partial<Order>): void {
-  try {
-    const all = readAllLocalOrders();
-    const idx = all.findIndex((o) => o.orderNumber === orderNumber);
-    if (idx < 0) return;
-    all[idx] = { ...all[idx], ...patch };
-    saveLocalOrder(all[idx]);
-  } catch {
-    /* ignore */
-  }
-}
-
-export function deleteLocalOrder(orderNumber: string): void {
-  try {
-    const all = readAllLocalOrders().filter((o) => o.orderNumber !== orderNumber);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
-  } catch {
-    /* ignore */
-  }
-}

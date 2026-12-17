@@ -54,7 +54,7 @@ export type OrderStatus =
   | "cancelled";
 // COD orders are created with payment_status = 'pending'.
 // Manual payments (InstaPay / Vodafone Cash) start as 'pending_verification'
-// and are only ever changed by an admin (approve -> 'paid', reject -> 'rejected').
+// and are only changed by a manual review decision (approve -> 'paid', reject -> 'rejected').
 export type PaymentStatus = "pending" | "pending_verification" | "paid" | "rejected";
 
 export interface CartItem {

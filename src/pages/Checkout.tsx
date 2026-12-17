@@ -225,10 +225,9 @@ export default function Checkout() {
     submitting.current = true;
     setPlacing(true);
     try {
-      // One adapter for both worlds: with Supabase env → database INSERT;
-      // without → local order (localStorage) + WhatsApp handoff. Local mode
-      // completes inside the click's user activation, so the window.open
-      // below is allowed to open the prefilled WhatsApp message.
+      // Frontend-only: create a local order (browser localStorage) and open a
+      // prefilled WhatsApp message. This completes inside the click's user
+      // activation so window.open is allowed.
       const res = await createOrder({
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
@@ -313,7 +312,7 @@ export default function Checkout() {
             {submitError}
             <button onClick={placeOrder} className="mt-2 underline inline-flex items-center gap-1"><RetryIcon className="w-3.5 h-3.5" /> {t("retry", lang)}</button>
             <span className="block mt-1 font-normal text-xs opacity-90">
-              {lang === "ar" ? "أو كلمينا:" : "Or contact us:"} <a className="underline" href={SITE_CONFIG.admin.telLink} dir="ltr">{SITE_CONFIG.admin.phoneLocal}</a>
+              {lang === "ar" ? "أو كلمينا:" : "Or contact us:"} <a className="underline" href={SITE_CONFIG.store.telLink} dir="ltr">{SITE_CONFIG.store.phoneLocal}</a>
             </span>
           </div>
         )}
