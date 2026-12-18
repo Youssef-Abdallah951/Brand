@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+﻿import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CartItem, Category, DeliveryZone, Product } from "../lib/types";
-import { SEED_PRODUCTS, SEED_ZONES, SEED_CATEGORIES } from "../lib/data";
+import { SEED_ZONES } from "../lib/data";
+import { loadCatalog } from "../lib/catalog";
 import { useLang } from "../i18n/LanguageContext";
 
 interface Toast { id: number; msg: string }
@@ -46,20 +47,55 @@ export function lineId(productId: string, color?: string): string {
 }
 
 export function ShopProvider({ children }: { children: ReactNode }) {
-  // Frontend-only catalog: products/categories/zones come from local seed data.
   const { lang } = useLang();
-  const [products] = useState<Product[]>(SEED_PRODUCTS);
-  const [productsLoading] = useState(false);
-  const [productsError] = useState<string | null>(null);
-  const [categories] = useState<Category[]>(SEED_CATEGORIES);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsError, setProductsError] = useState<string | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [zones] = useState<DeliveryZone[]>(SEED_ZONES);
   const [cart, setCart] = useState<CartItem[]>(() => readJSON("lumiere_cart", []));
   const [wishlist, setWishlist] = useState<string[]>(() => readJSON("lumiere_wish", []));
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [quickView, setQuickView] = useState<Product | null>(null);
+  const requestRef = useRef(0);
 
-  const reloadProducts = useCallback(() => {}, []);
+  const applyCatalogResult = useCallback((requestId: number, result: { products: Product[]; categories: Category[]; error: string | null }) => {
+    if (requestRef.current !== requestId) return;
+    setProducts(result.products);
+    setCategories(result.categories);
+    setProductsError(result.error);
+    setProductsLoading(false);
+  }, []);
+
+  useEffect(() => {
+    // Initial load: state already starts in loading mode.
+    const requestId = ++requestRef.current;
+    void loadCatalog()
+      .then((result) => applyCatalogResult(requestId, result))
+      .catch((err: unknown) => {
+        if (requestRef.current !== requestId) return;
+        setProducts([]);
+        setCategories([]);
+        setProductsError(err instanceof Error ? err.message : "Failed to load catalog.");
+        setProductsLoading(false);
+      });
+  }, [applyCatalogResult]);
+
+  const reloadProducts = useCallback(() => {
+    const requestId = ++requestRef.current;
+    setProductsLoading(true);
+    setProductsError(null);
+    void loadCatalog()
+      .then((result) => applyCatalogResult(requestId, result))
+      .catch((err: unknown) => {
+        if (requestRef.current !== requestId) return;
+        setProducts([]);
+        setCategories([]);
+        setProductsError(err instanceof Error ? err.message : "Failed to load catalog.");
+        setProductsLoading(false);
+      });
+  }, [applyCatalogResult]);
 
   useEffect(() => {
     try { localStorage.setItem("lumiere_cart", JSON.stringify(cart)); } catch { /*noop*/ }
@@ -103,7 +139,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       const had = cart.find((x) => lineId(x.productId, x.color) === lineId(id, color))?.qty ?? 0;
       if (stock > 0 && had + qty > stock) {
         const msg = lang === "ar"
-          ? `الكمية المتاحة من هذا المنتج ${stock} فقط.`
+          ? `�?�?�?�?�?�? �?�?�?�?�?�?�? �?�? �?���? �?�?�?�?�?�? ${stock} �?�?��.`
           : `Only ${stock} units of this item are in stock.`;
         pushToast(msg);
       }
@@ -114,7 +150,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       const stock = products.find((p) => p.id === prodId)?.stock ?? 99;
       if (qty > 0 && qty > stock) {
         const msg = lang === "ar"
-          ? `الكمية المتاحة من هذا المنتج ${stock} فقط.`
+          ? `�?�?�?�?�?�? �?�?�?�?�?�?�? �?�? �?���? �?�?�?�?�?�? ${stock} �?�?��.`
           : `Only ${stock} units of this item are in stock.`;
         pushToast(msg);
       }

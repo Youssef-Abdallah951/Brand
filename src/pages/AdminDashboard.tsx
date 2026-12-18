@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useLang } from "../i18n/LanguageContext";
 import { t } from "../i18n/translations";
-import { signOutAdmin, verifyAdminAccess } from "../lib/adminAuth";
+import { signOutAdmin, verifyAdminAccess, adminAuth } from "../lib/adminAuth";
 import { AlertIcon, CheckIcon, LockIcon } from "../components/icons";
 import { usePageMeta } from "../lib/meta";
 
@@ -36,7 +36,58 @@ export default function AdminDashboard() {
   }, [navigate]);
 
   // oxlint-disable-next-line react/set-state-in-effect
-  useEffect(() => { void check(); }, [check]);
+  useEffect(() => {
+    void (async () => {
+      // Retry getSession() a few times to allow session restoration from localStorage
+      // getSession() may return null on first mount before localStorage sync completes
+      let attempts = 0;
+      const maxAttempts = 5;
+      let sessionRestored = false;
+
+      while (attempts < maxAttempts && !sessionRestored) {
+        const { data, error } = await adminAuth!.auth.getSession();
+        if (error || !data?.session?.access_token) {
+          attempts++;
+          if (attempts >= maxAttempts) {
+            // After retries, try verifyAdminAccess one final time
+            const r = await verifyAdminAccess();
+            if (r.ok) {
+              setEmail(r.email);
+              setStatus("allowed");
+            } else if (r.reason === "unavailable") {
+              setStatus("unavailable");
+            } else {
+              try { await signOutAdmin(); } catch { /*noop*/ }
+              navigate("/admin/login", {
+                replace: true,
+                state: r.reason === "forbidden" ? { reason: "forbidden" } : null,
+              });
+            }
+            sessionRestored = true;
+          } else {
+            // Wait briefly before retrying (100ms, 200ms, 300ms, ...)
+            await new Promise((resolve) => setTimeout(resolve, 100 * attempts));
+          }
+          continue;
+        }
+        // Session is restored, now verify admin access
+        const r = await verifyAdminAccess();
+        if (r.ok) {
+          setEmail(r.email);
+          setStatus("allowed");
+        } else if (r.reason === "unavailable") {
+          setStatus("unavailable");
+        } else {
+          try { await signOutAdmin(); } catch { /*noop*/ }
+          navigate("/admin/login", {
+            replace: true,
+            state: r.reason === "forbidden" ? { reason: "forbidden" } : null,
+          });
+        }
+        sessionRestored = true;
+      }
+    })();
+  }, [navigate]);
 
   const logout = async () => {
     setBusy(true);
