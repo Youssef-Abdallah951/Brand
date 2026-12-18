@@ -26,6 +26,8 @@ const CategoriesPage = lazy(() =>
   import("./pages/Contact").then((m) => ({ default: m.CategoriesPage })),
 );
 const NotFound = lazy(() => import("./pages/NotFound"));
+const AdminLogin = lazy(() => import("./pages/AdminLogin"));
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const ShippingPolicy = lazy(() =>
   import("./pages/Legal").then((m) => ({ default: m.ShippingPolicy })),
 );
@@ -62,6 +64,20 @@ function Shell() {
 }
 
 
+/* Admin routes intentionally have no storefront chrome or navigation. */
+function AdminShell() {
+  const { lang } = useLang();
+  return (
+    <div className="min-h-screen bg-white dark:bg-black text-ink dark:text-[#f3ede3]">
+      <ErrorBoundary title={t("pageError", lang)} action={t("retry", lang)}>
+        <Suspense fallback={<PageLoader />}>
+          <Outlet />
+        </Suspense>
+      </ErrorBoundary>
+    </div>
+  );
+}
+
 function PageviewProbe() {
   const location = useLocation();
   useEffect(() => {
@@ -89,6 +105,10 @@ export default function App() {
             <PageviewProbe />
             <ScrollToTop />
             <Routes>
+              <Route element={<AdminShell />}>
+                <Route path="/admin/login" element={<AdminLogin />} />
+                <Route path="/admin" element={<AdminDashboard />} />
+              </Route>
               <Route element={<Shell />}>
                 <Route path="/" element={<Home />} />
                 <Route path="/shop" element={<Shop />} />

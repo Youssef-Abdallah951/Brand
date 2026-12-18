@@ -228,12 +228,19 @@ export default function Shop() {
           {productsLoading && list.length === 0 ? (
             <SkeletonGrid n={9} />
           ) : list.length === 0 ? (
-            <div className="text-center py-20 rounded-3xl border border-dashed border-line dark:border-[#2e2822]">
-              <div className="text-bronze/70">{wishOnly ? <HeartIcon filled className="w-12 h-12 mx-auto" /> : <ImageIcon className="w-12 h-12 mx-auto" />}</div>
-              <p className="font-display font-bold mt-3 text-ink dark:text-[#f3ede3]">
-                {wishOnly ? t("emptyWishlist", lang) : t("noResults", lang)}
+            <div className="text-center py-16 sm:py-20 rounded-3xl border border-dashed border-line dark:border-[#2e2822] bg-cream/40 dark:bg-[#191512]/40 px-5">
+              <div className="w-16 h-16 mx-auto rounded-full bg-sand dark:bg-[#201a15] grid place-items-center text-bronze">
+                {wishOnly ? <HeartIcon filled className="w-8 h-8" /> : <ImageIcon className="w-8 h-8" />}
+              </div>
+              <p className="font-display font-bold mt-4 text-ink dark:text-[#f3ede3]">
+                {wishOnly ? t("emptyWishlist", lang) : products.length === 0 ? t("emptyCatalog", lang) : t("noResults", lang)}
               </p>
-              <Link to="/shop" onClick={() => setQInput("")} className="mt-5 inline-block text-sm font-bold text-bronze underline underline-offset-4">
+              {!wishOnly && (
+                <p className="text-sm text-mute dark:text-[#a89f92] mt-2">
+                  {products.length === 0 ? t("emptyCatalogSub", lang) : t("clearFilters", lang)}
+                </p>
+              )}
+              <Link to="/shop" onClick={() => setQInput("")} className="mt-6 inline-flex items-center justify-center min-h-[44px] px-6 rounded-full bg-ink dark:bg-[#f3ede3] text-[#f3ede3] dark:text-ink text-sm font-bold hover:bg-bronze-deep dark:hover:bg-bronze transition btn-press">
                 {t("shopAll", lang)}
               </Link>
             </div>

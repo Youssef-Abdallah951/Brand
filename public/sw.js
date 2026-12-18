@@ -3,7 +3,7 @@
  * data integrity beats offline comfort for a COD storefront. Pages are
  * network-first with a cached "/" offline fallback.
  */
-const VERSION = "jia-media-v4";
+const VERSION = "jia-media-v5";
 const PRECACHE = ["/", "/manifest.webmanifest", "/logo.png", "/jia%20white-mode.png", "/jia%20dark-mode.png", "/images/hero.webp", "/images/hero.jpg", "/images/placeholder.jpg"];
 
 self.addEventListener("install", (e) => {
@@ -27,6 +27,9 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // API + CDN images: never touch
+  // Admin/auth routes must always hit the network and fail closed, never
+  // resolve from the storefront's offline cache.
+  if (url.pathname.startsWith("/admin") || url.pathname.startsWith("/api/")) return;
 
   if (req.mode === "navigate") {
     e.respondWith(

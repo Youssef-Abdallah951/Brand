@@ -32,37 +32,23 @@ export function firstProductImage(
   return "";
 }
 
-// Curated local fallback per category slug — used ONLY when a category
-// image value is missing:
-// a stored URL always wins. Files live in public/images (WebP with JPG
-// duplicates; onError chains swap WebP → JPG before giving up). Content was
-// verified image-by-image: hijab / modest-fashion / fabric / gift shots only.
-const CATEGORY_FALLBACK_IMAGES: Record<string, string> = {
-  chiffon: "/images/p-h1-hover.webp",
-  modal: "/images/p-h5-hover.webp",
-  satin: "/images/p-h9-hover.webp",
-  accessories: "/images/p-h13-main.webp",
-  gifts: "/images/p-h15-main.webp",
-};
-
 const GENERIC_CATEGORY_IMAGE = "/images/placeholder.webp";
 
-/** Fallback tile for a category slug (unknown slugs get the branded placeholder). */
-export function categoryFallbackUrl(slug: unknown): string {
-  const key = String(slug ?? "").trim().toLowerCase();
-  return CATEGORY_FALLBACK_IMAGES[key] ?? GENERIC_CATEGORY_IMAGE;
+/** Category tile image: stored image first, branded placeholder fallback. */
+export function categoryFallbackUrl(_slug?: unknown): string {
+  return GENERIC_CATEGORY_IMAGE;
 }
 
 /**
  * Resolved tile image for a category: stored `image` first,
- * curated slug fallback otherwise (local branded assets).
+ * branded placeholder otherwise (local asset).
  */
 export function categoryImageUrl(image: unknown, slug: unknown): string {
   return firstProductImage([image]) || categoryFallbackUrl(slug);
 }
 
 /**
- * Graceful <img> failure: swap once to the curated fallback, hide only if
+ * Graceful <img> failure: swap once to the branded fallback, hide only if
  * the fallback also fails. The card behind keeps its tinted background.
  */
 export function onCategoryImgError(
