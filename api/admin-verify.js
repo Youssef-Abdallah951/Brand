@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 
-export const config = { runtime: "nodejs20.x" };
+export const config = { runtime: "nodejs" };
 
 // Exactly one authorized administrator. This lives only on the server.
 const ADMIN_EMAIL = "jiastore65@gmail.com";
