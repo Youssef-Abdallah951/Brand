@@ -70,8 +70,10 @@ export default async function handler(req, res) {
   const token = bearer(req);
   if (!token) return send(res, 401, { reason: "unauthenticated" });
 
-  const url = process.env.SUPABASE_URL;
-  const anonKey = process.env.SUPABASE_ANON_KEY;
+  // Prefer server-only names; fall back to VITE_ names for local dev convenience.
+  // Both must point to the same Supabase project as the client.
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const anonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
   if (!url || !anonKey) return send(res, 503, { reason: "unavailable" });
 
   const authOptions = {

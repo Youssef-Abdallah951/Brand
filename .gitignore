@@ -27,3 +27,4 @@ devshots.log
 .vercel
 .env*
 !.env.example
+.env*
