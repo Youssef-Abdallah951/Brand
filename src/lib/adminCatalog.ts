@@ -180,12 +180,12 @@ function toProductPayload(input: ProductInput) {
     slug: cleanText(input.slug),
     name_en: cleanText(input.name_en),
     name_ar: cleanText(input.name_ar),
-    desc_en: input.desc_en ?? "",
-    desc_ar: input.desc_ar ?? "",
+    desc_en: (input.desc_en ?? "").trim(),
+    desc_ar: (input.desc_ar ?? "").trim(),
     price: input.price,
     sale_price: input.sale_price,
     stock: Math.trunc(input.stock),
-    category_id: input.category_id,
+    category_id: cleanText(input.category_id),
     colors: normalizeColors(input.colors),
     sizes: normalizeSizes(input.sizes),
     rating: input.rating,
@@ -201,18 +201,25 @@ function toProductPayload(input: ProductInput) {
   };
 }
 
+function normalizeProductImages(row: AdminProduct): AdminProduct {
+  row.product_images = Array.isArray(row.product_images)
+    ? [...row.product_images].sort((a, b) => a.position - b.position || String(a.created_at).localeCompare(String(b.created_at)))
+    : [];
+  return row;
+}
+
 export async function createProduct(input: ProductInput): Promise<AdminProduct> {
   const sb = requireAdminClient();
   const { data, error } = await sb.from("products").insert(toProductPayload(input)).select(PRODUCT_SELECT).single();
   if (error) throw error;
-  return data as AdminProduct;
+  return normalizeProductImages(data as AdminProduct);
 }
 
 export async function updateProduct(id: string, input: ProductInput): Promise<AdminProduct> {
   const sb = requireAdminClient();
   const { data, error } = await sb.from("products").update(toProductPayload(input)).eq("id", id).select(PRODUCT_SELECT).single();
   if (error) throw error;
-  return data as AdminProduct;
+  return normalizeProductImages(data as AdminProduct);
 }
 
 export async function deleteProduct(id: string): Promise<void> {

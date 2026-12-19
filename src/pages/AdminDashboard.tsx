@@ -45,6 +45,34 @@ function slugify(v: string) {
   return v.toLowerCase().trim().replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, "-").replace(/-+/g, "-");
 }
 
+function localizeValidation(errors: string[], lang: "en" | "ar"): string {
+  if (lang !== "ar") return errors.join(" ");
+  const map: Record<string, string> = {
+    "English name is required.": "الاسم بالإنجليزية مطلوب.",
+    "Arabic name is required.": "الاسم بالعربية مطلوب.",
+    "Slug is required.": "الرابط المختصر (Slug) مطلوب.",
+    "Slug must be lowercase letters/numbers with hyphens.": "الرابط المختصر يجب أن يكون أحرفًا إنجليزية صغيرة أو أرقامًا أو شرطات فقط.",
+    "Category is required.": "اختيار الفئة مطلوب.",
+    "Price must be greater than 0.": "السعر يجب أن يكون أكبر من 0.",
+    "Sale price must be greater than 0.": "سعر العرض يجب أن يكون أكبر من 0.",
+    "Sale price must be less than price.": "سعر العرض يجب أن يكون أقل من السعر الأساسي.",
+    "Stock must be a non-negative integer.": "المخزون يجب أن يكون رقمًا صحيحًا لا يقل عن 0.",
+    "Sort order must be a non-negative integer.": "ترتيب العرض يجب أن يكون رقمًا صحيحًا لا يقل عن 0.",
+    "Rating must be between 0 and 5.": "التقييم يجب أن يكون بين 0 و5.",
+    "Reviews count must be a non-negative integer.": "عدد المراجعات يجب أن يكون رقمًا صحيحًا لا يقل عن 0.",
+    "Each color needs English name, Arabic name, and valid hex (#RGB/#RRGGBB).": "كل لون يحتاج اسمًا بالإنجليزية واسمًا بالعربية وكود لون HEX صحيحًا (مثل #C8A96A).",
+    "Tags may only include: new, bestseller.": "الوسوم المسموح بها فقط: new و bestseller.",
+  };
+  return errors.map((e) => map[e] ?? e).join(" ");
+}
+
+function localizeImageError(msg: string, lang: "en" | "ar"): string {
+  if (lang !== "ar") return msg;
+  if (msg.includes("Unsupported image type")) return "نوع الصورة غير مدعوم. الأنواع المسموح بها: JPEG أو PNG أو WebP أو AVIF.";
+  if (msg.includes("Maximum size is 5 MB")) return "حجم الصورة كبير جدًا. الحد الأقصى 5 ميجابايت.";
+  return msg;
+}
+
 function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
     <label className="grid gap-1.5 text-sm">
@@ -122,7 +150,6 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     void (async () => {
-      // Allow localStorage session restoration to complete before deciding.
       for (let i = 0; i < 5; i++) {
         const session = adminAuth ? (await adminAuth.auth.getSession()).data.session : null;
         if (session?.access_token) break;
@@ -222,11 +249,11 @@ export default function AdminDashboard() {
         {!loading && tab === "overview" && (
           <section className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <StatCard label={lang === "ar" ? "إجمالي المنتجات" : "Total products"} value={stats.total} />
-            <StatCard label={lang === "ar" ? "المنشور" : "Published"} value={stats.published} />
-            <StatCard label={lang === "ar" ? "المسودة" : "Draft"} value={stats.draft} />
+            <StatCard label={lang === "ar" ? "المنتجات المنشورة" : "Published"} value={stats.published} />
+            <StatCard label={lang === "ar" ? "المسودات" : "Drafts"} value={stats.draft} />
             <StatCard label={lang === "ar" ? "الفئات" : "Categories"} value={stats.categories} />
             <StatCard label={lang === "ar" ? "مخزون منخفض" : "Low stock"} value={stats.lowStock} />
-            <StatCard label={lang === "ar" ? "نفد المخزون" : "Out of stock"} value={stats.outOfStock} />
+            <StatCard label={lang === "ar" ? "نفد من المخزون" : "Out of stock"} value={stats.outOfStock} />
           </section>
         )}
 
@@ -249,18 +276,19 @@ function CategoriesManager({ categories, onChanged, onError }: { categories: Adm
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const errors = validateCategoryInput(form);
-    if (errors.length) return onError(errors.join(" "));
+    if (errors.length) return onError(localizeValidation(errors, lang));
     setSaving(true);
     try {
       if (editingId) await updateCategory(editingId, form);
       else await createCategory(form);
-      await onChanged(editingId ? (lang === "ar" ? "تم تحديث الفئة." : "Category updated.") : (lang === "ar" ? "تم إنشاء الفئة." : "Category created."));
+      await onChanged(editingId ? (lang === "ar" ? "تم تحديث الفئة بنجاح." : "Category updated.") : (lang === "ar" ? "تمت إضافة الفئة بنجاح." : "Category created."));
       reset();
     } catch (err) { onError(formatSupabaseError(err)); } finally { setSaving(false); }
   };
 
   const remove = async (c: AdminCategory) => {
-    if (!window.confirm(lang === "ar" ? `حذف الفئة "${c.name_ar || c.name_en}"؟` : `Delete category "${c.name_en}"?`)) return;
+    const name = lang === "ar" ? (c.name_ar || c.name_en) : c.name_en;
+    if (!window.confirm(lang === "ar" ? `هل تريد حذف فئة "${name}"؟` : `Delete category "${name}"?`)) return;
     try {
       await deleteCategory(c.id);
       await onChanged(lang === "ar" ? "تم حذف الفئة." : "Category deleted.");
@@ -269,7 +297,7 @@ function CategoriesManager({ categories, onChanged, onError }: { categories: Adm
       const msg = formatSupabaseError(err);
       const lower = msg.toLowerCase();
       onError(lower.includes("foreign key") || lower.includes("violat") || lower.includes("still referenced")
-        ? (lang === "ar" ? "لا يمكن حذف هذه الفئة لأنها مرتبطة بمنتجات. انقل المنتجات أو احذفها أولاً." : "Cannot delete this category because products are linked to it. Reassign or remove linked products first.")
+        ? (lang === "ar" ? "لا يمكن حذف هذه الفئة لأنها مرتبطة بمنتجات. انقل المنتجات إلى فئة أخرى أو احذفها أولًا." : "Cannot delete this category because products are linked to it. Reassign or remove linked products first.")
         : msg);
     }
   };
@@ -277,15 +305,15 @@ function CategoriesManager({ categories, onChanged, onError }: { categories: Adm
   return (
     <div className="mt-6 grid gap-6 xl:grid-cols-[420px_1fr]">
       <form onSubmit={submit} className="rounded-3xl border border-line dark:border-[#2e2822] bg-white dark:bg-[#171412] p-5 soft-shadow grid gap-4 content-start">
-        <h2 className="font-display text-xl font-bold text-ink dark:text-[#f3ede3]">{editingId ? (lang === "ar" ? "تعديل فئة" : "Edit Category") : (lang === "ar" ? "إضافة فئة" : "Add Category")}</h2>
-        <Field label={lang === "ar" ? "الاسم (إنجليزي)" : "Name (English)"}><Input value={form.name_en} onChange={(e) => setForm({ ...form, name_en: e.target.value, slug: editingId ? form.slug : slugify(e.target.value) || form.slug })} required /></Field>
-        <Field label={lang === "ar" ? "الاسم (عربي)" : "Name (Arabic)"}><Input value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} required /></Field>
-        <Field label="Slug" hint={lang === "ar" ? "أحرف صغيرة وأرقام وشرطات فقط." : "Lowercase letters, numbers, and hyphens only."}><Input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} placeholder="hair-care" required /></Field>
-        <Field label={lang === "ar" ? "رابط/مسار الصورة" : "Image URL / path"}><Input value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} placeholder="https://..." /></Field>
-        <Field label={lang === "ar" ? "الترتيب" : "Sort order"}><Input type="number" min={0} value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} /></Field>
-        <Check label={lang === "ar" ? "نشط" : "Active"} checked={form.active} onChange={(v) => setForm({ ...form, active: v })} />
+        <h2 className="font-display text-xl font-bold text-ink dark:text-[#f3ede3]">{editingId ? (lang === "ar" ? "تعديل الفئة" : "Edit Category") : (lang === "ar" ? "إضافة فئة جديدة" : "Add Category")}</h2>
+        <Field label={lang === "ar" ? "الاسم (بالإنجليزية)" : "Name (English)"}><Input value={form.name_en} onChange={(e) => setForm({ ...form, name_en: e.target.value, slug: editingId ? form.slug : slugify(e.target.value) || form.slug })} required /></Field>
+        <Field label={lang === "ar" ? "الاسم (بالعربية)" : "Name (Arabic)"}><Input value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} required /></Field>
+        <Field label={lang === "ar" ? "الرابط المختصر (Slug)" : "Slug"} hint={lang === "ar" ? "أحرف إنجليزية صغيرة وأرقام وشرطات فقط." : "Lowercase letters, numbers, and hyphens only."}><Input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} placeholder="hair-care" required /></Field>
+        <Field label={lang === "ar" ? "رابط الصورة / مسارها" : "Image URL / path"}><Input value={form.image} onChange={(e) => setForm({ ...form, image: e.target.value })} placeholder="https://..." /></Field>
+        <Field label={lang === "ar" ? "ترتيب العرض" : "Sort order"}><Input type="number" min={0} value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} /></Field>
+        <Check label={lang === "ar" ? "مفعّلة (ظاهرة في المتجر)" : "Active (visible in store)"} checked={form.active} onChange={(v) => setForm({ ...form, active: v })} />
         <div className="flex gap-2 flex-wrap">
-          <Btn type="submit" tone="primary" disabled={saving}>{saving ? "..." : (editingId ? (lang === "ar" ? "حفظ" : "Save") : (lang === "ar" ? "إنشاء" : "Create"))}</Btn>
+          <Btn type="submit" tone="primary" disabled={saving}>{saving ? "..." : (editingId ? (lang === "ar" ? "حفظ التعديلات" : "Save changes") : (lang === "ar" ? "إضافة الفئة" : "Create category"))}</Btn>
           {editingId && <Btn type="button" onClick={reset}>{lang === "ar" ? "إلغاء" : "Cancel"}</Btn>}
         </div>
       </form>
@@ -294,14 +322,14 @@ function CategoriesManager({ categories, onChanged, onError }: { categories: Adm
         <h2 className="font-display text-xl font-bold text-ink dark:text-[#f3ede3] mb-4">{lang === "ar" ? "الفئات" : "Categories"}</h2>
         {categories.length === 0 ? <p className="text-sm text-mute dark:text-[#a89f92]">{lang === "ar" ? "لا توجد فئات بعد." : "No categories yet."}</p> : (
           <table className="w-full min-w-[640px] text-sm">
-            <thead><tr className="text-left border-b border-line dark:border-[#2e2822] text-mute dark:text-[#a89f92]"><th className="py-2 pe-3">{lang === "ar" ? "الاسم" : "Name"}</th><th className="py-2 pe-3">Slug</th><th className="py-2 pe-3">{lang === "ar" ? "الترتيب" : "Sort"}</th><th className="py-2 pe-3">{lang === "ar" ? "الحالة" : "Status"}</th><th className="py-2">{lang === "ar" ? "إجراءات" : "Actions"}</th></tr></thead>
+            <thead><tr className="text-start border-b border-line dark:border-[#2e2822] text-mute dark:text-[#a89f92]"><th className="py-2 pe-3">{lang === "ar" ? "الاسم" : "Name"}</th><th className="py-2 pe-3">{lang === "ar" ? "الرابط المختصر" : "Slug"}</th><th className="py-2 pe-3">{lang === "ar" ? "الترتيب" : "Sort"}</th><th className="py-2 pe-3">{lang === "ar" ? "الحالة" : "Status"}</th><th className="py-2">{lang === "ar" ? "الإجراءات" : "Actions"}</th></tr></thead>
             <tbody>
               {categories.map((c) => (
                 <tr key={c.id} className="border-b border-line/70 dark:border-[#2e2822]/70 align-top">
                   <td className="py-3 pe-3"><div className="font-semibold text-ink dark:text-[#f3ede3]">{c.name_en}</div><div className="text-xs text-mute dark:text-[#a89f92]">{c.name_ar}</div></td>
                   <td className="py-3 pe-3 text-mute dark:text-[#a89f92]">{c.slug}</td>
                   <td className="py-3 pe-3">{c.sort_order}</td>
-                  <td className="py-3 pe-3">{c.active ? <span className="text-green-700 dark:text-green-400">{lang === "ar" ? "نشط" : "Active"}</span> : <span className="text-mute dark:text-[#a89f92]">{lang === "ar" ? "غير نشط" : "Inactive"}</span>}</td>
+                  <td className="py-3 pe-3">{c.active ? <span className="text-green-700 dark:text-green-400">{lang === "ar" ? "مفعّلة" : "Active"}</span> : <span className="text-mute dark:text-[#a89f92]">{lang === "ar" ? "غير مفعّلة" : "Inactive"}</span>}</td>
                   <td className="py-3"><div className="flex gap-2 flex-wrap"><Btn type="button" onClick={() => startEdit(c)}>{lang === "ar" ? "تعديل" : "Edit"}</Btn><Btn type="button" tone="danger" onClick={() => void remove(c)}>{lang === "ar" ? "حذف" : "Delete"}</Btn></div></td>
                 </tr>
               ))}
@@ -312,6 +340,7 @@ function CategoriesManager({ categories, onChanged, onError }: { categories: Adm
     </div>
   );
 }
+
 function ProductsManager({ products, categories, onChanged, onError }: { products: AdminProduct[]; categories: AdminCategory[]; onChanged: (msg: string) => Promise<void>; onError: (msg: string) => void }) {
   const { lang } = useLang();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -365,28 +394,29 @@ function ProductsManager({ products, categories, onChanged, onError }: { product
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const errors = validateProductInput(form);
-    if (errors.length) return onError(errors.join(" "));
+    if (errors.length) return onError(localizeValidation(errors, lang));
     setSaving(true);
     try {
       if (editingId) {
         await updateProduct(editingId, form);
-        await onChanged(lang === "ar" ? "تم تحديث المنتج." : "Product updated.");
+        await onChanged(lang === "ar" ? "تم حفظ تعديلات المنتج." : "Product updated.");
       } else {
         const created = await createProduct(form);
-        await onChanged(lang === "ar" ? "تم إنشاء المنتج. يمكنك الآن إضافة الصور." : "Product created. You can now add images.");
+        await onChanged(lang === "ar" ? "تمت إضافة المنتج بنجاح. يمكنك الآن رفع صوره." : "Product created. You can now add images.");
         startEdit(created);
       }
     } catch (err) { onError(formatSupabaseError(err)); } finally { setSaving(false); }
   };
 
   const remove = async (p: AdminProduct) => {
-    if (!window.confirm(lang === "ar" ? `حذف المنتج "${p.name_ar || p.name_en}"؟ سيتم حذف صوره أيضاً.` : `Delete product "${p.name_en}"? Its images will also be removed.`)) return;
+    const name = lang === "ar" ? (p.name_ar || p.name_en) : p.name_en;
+    if (!window.confirm(lang === "ar" ? `هل تريد حذف المنتج "${name}"؟ سيتم حذف صوره أيضًا.` : `Delete product "${name}"? Its images will also be removed.`)) return;
     try { await deleteProduct(p.id); await onChanged(lang === "ar" ? "تم حذف المنتج." : "Product deleted."); if (editingId === p.id) reset(); }
     catch (err) { onError(formatSupabaseError(err)); }
   };
 
   const toggle = async (p: AdminProduct, patch: Partial<Pick<ProductInput, "active" | "featured" | "bestseller">>) => {
-    try { await setProductFlags(p.id, patch); await onChanged(lang === "ar" ? "تم تحديث المنتج." : "Product updated."); }
+    try { await setProductFlags(p.id, patch); await onChanged(lang === "ar" ? "تم تحديث حالة المنتج." : "Product updated."); }
     catch (err) { onError(formatSupabaseError(err)); }
   };
 
@@ -398,11 +428,11 @@ function ProductsManager({ products, categories, onChanged, onError }: { product
       let pos = existing.length ? Math.max(...existing.map((i) => i.position)) + 1 : 0;
       for (const file of Array.from(files)) {
         const err = validateImageFile(file);
-        if (err) throw new Error(err);
+        if (err) throw new Error(localizeImageError(err, lang));
         const uploaded = await uploadProductImageFile(editing.id, file);
         await addProductImage({ product_id: editing.id, url: uploaded.url, storage_path: uploaded.storage_path, alt_en: null, alt_ar: null, position: pos++ });
       }
-      await onChanged(lang === "ar" ? "تم رفع الصور." : "Images uploaded.");
+      await onChanged(lang === "ar" ? "تم رفع الصور بنجاح." : "Images uploaded.");
     } catch (err) { onError(formatSupabaseError(err)); } finally { setImageBusy(false); }
   };
 
@@ -411,7 +441,7 @@ function ProductsManager({ products, categories, onChanged, onError }: { product
     const image = editing.product_images.find((i) => i.id === imageId);
     if (!image) return;
     const err = validateImageFile(file);
-    if (err) return onError(err);
+    if (err) return onError(localizeImageError(err, lang));
     setImageBusy(true);
     try { await replaceProductImage(image, file); await onChanged(lang === "ar" ? "تم استبدال الصورة." : "Image replaced."); }
     catch (e) { onError(formatSupabaseError(e)); } finally { setImageBusy(false); }
@@ -420,7 +450,7 @@ function ProductsManager({ products, categories, onChanged, onError }: { product
   const removeImage = async (imageId: string) => {
     if (!editing) return;
     const image = editing.product_images.find((i) => i.id === imageId);
-    if (!image || !window.confirm(lang === "ar" ? "حذف هذه الصورة؟" : "Delete this image?")) return;
+    if (!image || !window.confirm(lang === "ar" ? "هل تريد حذف هذه الصورة؟" : "Delete this image?")) return;
     setImageBusy(true);
     try {
       await deleteProductImage(image);
@@ -446,7 +476,7 @@ function ProductsManager({ products, categories, onChanged, onError }: { product
 
   const saveAlt = async (imageId: string, alt_en: string, alt_ar: string) => {
     setImageBusy(true);
-    try { await updateProductImage(imageId, { alt_en: alt_en.trim() || null, alt_ar: alt_ar.trim() || null }); await onChanged(lang === "ar" ? "تم حفظ النص البديل." : "Image alt text saved."); }
+    try { await updateProductImage(imageId, { alt_en: alt_en.trim() || null, alt_ar: alt_ar.trim() || null }); await onChanged(lang === "ar" ? "تم حفظ النص البديل للصورة." : "Image alt text saved."); }
     catch (e) { onError(formatSupabaseError(e)); } finally { setImageBusy(false); }
   };
 
@@ -461,56 +491,56 @@ function ProductsManager({ products, categories, onChanged, onError }: { product
       <form onSubmit={submit} className="rounded-3xl border border-line dark:border-[#2e2822] bg-white dark:bg-[#171412] p-5 soft-shadow grid gap-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
-            <h2 className="font-display text-xl font-bold text-ink dark:text-[#f3ede3]">{editingId ? (lang === "ar" ? "تعديل منتج" : "Edit Product") : (lang === "ar" ? "إضافة منتج" : "Add Product")}</h2>
-            <p className="text-xs text-mute dark:text-[#a89f92] mt-1">{lang === "ar" ? "املأ الحقول المطلوبة ثم احفظ. الصور تُدار بعد إنشاء المنتج." : "Fill required fields and save. Images can be managed after the product exists."}</p>
+            <h2 className="font-display text-xl font-bold text-ink dark:text-[#f3ede3]">{editingId ? (lang === "ar" ? "تعديل المنتج" : "Edit Product") : (lang === "ar" ? "إضافة منتج جديد" : "Add Product")}</h2>
+            <p className="text-xs text-mute dark:text-[#a89f92] mt-1">{lang === "ar" ? "املأ بيانات المنتج ثم اضغط حفظ. بعد إنشاء المنتج يمكنك رفع صوره." : "Fill in the product details, then save. After creation, you can upload images."}</p>
           </div>
           {editingId && <Btn type="button" onClick={reset}>{lang === "ar" ? "منتج جديد" : "New product"}</Btn>}
         </div>
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <Field label={lang === "ar" ? "الاسم (إنجليزي)" : "Name (English)"}><Input value={form.name_en} onChange={(e) => setForm({ ...form, name_en: e.target.value, slug: editingId ? form.slug : slugify(e.target.value) || form.slug })} required /></Field>
-          <Field label={lang === "ar" ? "الاسم (عربي)" : "Name (Arabic)"}><Input value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} required /></Field>
-          <Field label="Slug"><Input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} required /></Field>
+          <Field label={lang === "ar" ? "اسم المنتج (بالإنجليزية)" : "Name (English)"}><Input value={form.name_en} onChange={(e) => setForm({ ...form, name_en: e.target.value, slug: editingId ? form.slug : slugify(e.target.value) || form.slug })} required /></Field>
+          <Field label={lang === "ar" ? "اسم المنتج (بالعربية)" : "Name (Arabic)"}><Input value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.target.value })} required /></Field>
+          <Field label={lang === "ar" ? "الرابط المختصر (Slug)" : "Slug"} hint={lang === "ar" ? "يُستخدم في رابط المنتج." : "Used in the product URL."}><Input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} required /></Field>
           <Field label={lang === "ar" ? "الفئة" : "Category"}>
             <Select value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })} required>
-              <option value="">{lang === "ar" ? "اختر فئة" : "Select category"}</option>
+              <option value="">{lang === "ar" ? "اختر الفئة" : "Select category"}</option>
               {categories.map((c) => <option key={c.id} value={c.id}>{lang === "ar" ? c.name_ar : c.name_en}</option>)}
             </Select>
           </Field>
-          <Field label={lang === "ar" ? "السعر (EGP)" : "Price (EGP)"}><Input type="number" min={0} step="0.01" value={form.price} onChange={(e) => setForm({ ...form, price: Number(e.target.value) })} required /></Field>
+          <Field label={lang === "ar" ? "السعر (جنيه)" : "Price (EGP)"}><Input type="number" min={0} step="0.01" value={form.price} onChange={(e) => setForm({ ...form, price: Number(e.target.value) })} required /></Field>
           <Field label={lang === "ar" ? "سعر العرض (اختياري)" : "Sale price (optional)"}><Input type="number" min={0} step="0.01" value={form.sale_price ?? ""} onChange={(e) => setForm({ ...form, sale_price: e.target.value === "" ? null : Number(e.target.value) })} /></Field>
           <Field label={lang === "ar" ? "المخزون" : "Stock"}><Input type="number" min={0} step="1" value={form.stock} onChange={(e) => setForm({ ...form, stock: Number(e.target.value) })} required /></Field>
           <Field label={lang === "ar" ? "ترتيب العرض" : "Sort order"}><Input type="number" min={0} step="1" value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} /></Field>
-          <Field label={lang === "ar" ? "التقييم (0-5)" : "Rating (0-5)"}><Input type="number" min={0} max={5} step="0.1" value={form.rating} onChange={(e) => setForm({ ...form, rating: Number(e.target.value) })} /></Field>
+          <Field label={lang === "ar" ? "التقييم (من 0 إلى 5)" : "Rating (0-5)"}><Input type="number" min={0} max={5} step="0.1" value={form.rating} onChange={(e) => setForm({ ...form, rating: Number(e.target.value) })} /></Field>
           <Field label={lang === "ar" ? "عدد المراجعات" : "Reviews count"}><Input type="number" min={0} step="1" value={form.reviews_count} onChange={(e) => setForm({ ...form, reviews_count: Number(e.target.value) })} /></Field>
-          <Field label={lang === "ar" ? "المقاسات (مفصولة بفواصل)" : "Sizes (comma separated)"}><Input value={form.sizes.join(", ")} onChange={(e) => setForm({ ...form, sizes: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })} placeholder="S, M, L" /></Field>
+          <Field label={lang === "ar" ? "المقاسات (افصل بينها بفاصلة)" : "Sizes (comma separated)"}><Input value={form.sizes.join(", ")} onChange={(e) => setForm({ ...form, sizes: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })} placeholder={lang === "ar" ? "مثال: S, M, L" : "S, M, L"} /></Field>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
-          <Field label={lang === "ar" ? "الوصف (إنجليزي)" : "Description (English)"}><TextArea rows={4} value={form.desc_en} onChange={(e) => setForm({ ...form, desc_en: e.target.value })} /></Field>
-          <Field label={lang === "ar" ? "الوصف (عربي)" : "Description (Arabic)"}><TextArea rows={4} value={form.desc_ar} onChange={(e) => setForm({ ...form, desc_ar: e.target.value })} /></Field>
-          <Field label={lang === "ar" ? "الخامة (إنجليزي)" : "Fabric (English)"}><Input value={form.fabric_en ?? ""} onChange={(e) => setForm({ ...form, fabric_en: e.target.value })} /></Field>
-          <Field label={lang === "ar" ? "الخامة (عربي)" : "Fabric (Arabic)"}><Input value={form.fabric_ar ?? ""} onChange={(e) => setForm({ ...form, fabric_ar: e.target.value })} /></Field>
+          <Field label={lang === "ar" ? "الوصف (بالإنجليزية)" : "Description (English)"}><TextArea rows={4} value={form.desc_en} onChange={(e) => setForm({ ...form, desc_en: e.target.value })} /></Field>
+          <Field label={lang === "ar" ? "الوصف (بالعربية)" : "Description (Arabic)"}><TextArea rows={4} value={form.desc_ar} onChange={(e) => setForm({ ...form, desc_ar: e.target.value })} /></Field>
+          <Field label={lang === "ar" ? "الخامة / القماش (بالإنجليزية)" : "Fabric (English)"}><Input value={form.fabric_en ?? ""} onChange={(e) => setForm({ ...form, fabric_en: e.target.value })} /></Field>
+          <Field label={lang === "ar" ? "الخامة / القماش (بالعربية)" : "Fabric (Arabic)"}><Input value={form.fabric_ar ?? ""} onChange={(e) => setForm({ ...form, fabric_ar: e.target.value })} /></Field>
         </div>
-        <Field label={lang === "ar" ? "المكونات/المواد" : "Ingredients / materials"}><TextArea rows={2} value={form.ingredients ?? ""} onChange={(e) => setForm({ ...form, ingredients: e.target.value })} /></Field>
+        <Field label={lang === "ar" ? "المكونات / المواد" : "Ingredients / materials"}><TextArea rows={2} value={form.ingredients ?? ""} onChange={(e) => setForm({ ...form, ingredients: e.target.value })} /></Field>
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="grid gap-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-medium text-ink dark:text-[#f3ede3]">{lang === "ar" ? "الألوان" : "Colors"}</span>
-              <Btn type="button" onClick={addColor}>{lang === "ar" ? "+ لون" : "+ Color"}</Btn>
+              <Btn type="button" onClick={addColor}>{lang === "ar" ? "+ إضافة لون" : "+ Add color"}</Btn>
             </div>
-            {form.colors.length === 0 ? <p className="text-xs text-mute dark:text-[#a89f92]">{lang === "ar" ? "لا توجد ألوان." : "No colors."}</p> : (
+            {form.colors.length === 0 ? <p className="text-xs text-mute dark:text-[#a89f92]">{lang === "ar" ? "لا توجد ألوان مضافة." : "No colors added."}</p> : (
               <div className="grid gap-2">
                 {form.colors.map((c, idx) => (
-                  <div key={idx} className="grid grid-cols-[1fr_1fr_110px_auto] gap-2 items-center">
-                    <Input value={c.en} onChange={(e) => setColor(idx, "en", e.target.value)} placeholder="English" />
-                    <Input value={c.ar} onChange={(e) => setColor(idx, "ar", e.target.value)} placeholder="عربي" />
+                  <div key={idx} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_140px_auto] gap-2 items-center">
+                    <Input value={c.en} onChange={(e) => setColor(idx, "en", e.target.value)} placeholder={lang === "ar" ? "الاسم بالإنجليزية" : "English name"} />
+                    <Input value={c.ar} onChange={(e) => setColor(idx, "ar", e.target.value)} placeholder={lang === "ar" ? "الاسم بالعربية" : "Arabic name"} />
                     <div className="flex items-center gap-2">
                       <input type="color" value={/^#([0-9a-fA-F]{6})$/.test(c.hex) ? c.hex : "#C8A96A"} onChange={(e) => setColor(idx, "hex", e.target.value)} className="h-10 w-10 rounded border border-line dark:border-[#2e2822] bg-transparent" />
-                      <Input value={c.hex} onChange={(e) => setColor(idx, "hex", e.target.value)} placeholder="#HEX" />
+                      <Input value={c.hex} onChange={(e) => setColor(idx, "hex", e.target.value)} placeholder="#C8A96A" />
                     </div>
-                    <Btn type="button" tone="danger" onClick={() => removeColor(idx)}>X</Btn>
+                    <Btn type="button" tone="danger" onClick={() => removeColor(idx)}>{lang === "ar" ? "حذف" : "Remove"}</Btn>
                   </div>
                 ))}
               </div>
@@ -519,35 +549,36 @@ function ProductsManager({ products, categories, onChanged, onError }: { product
           <div className="grid gap-2 content-start">
             <span className="text-sm font-medium text-ink dark:text-[#f3ede3]">{lang === "ar" ? "الوسوم" : "Tags"}</span>
             <div className="flex flex-wrap gap-4 min-h-11 items-center">
-              <Check label="new" checked={form.tags.includes("new")} onChange={(v) => setForm({ ...form, tags: v ? [...form.tags.filter(t=>t!=="new"), "new"] : form.tags.filter((t) => t !== "new") })} />
-              <Check label="bestseller" checked={form.tags.includes("bestseller")} onChange={(v) => setForm({ ...form, tags: v ? [...form.tags.filter(t=>t!=="bestseller"), "bestseller"] : form.tags.filter((t) => t !== "bestseller") })} />
+              <Check label={lang === "ar" ? "جديد (new)" : "new"} checked={form.tags.includes("new")} onChange={(v) => setForm({ ...form, tags: v ? [...form.tags.filter(t=>t!=="new"), "new"] : form.tags.filter((t) => t !== "new") })} />
+              <Check label={lang === "ar" ? "الأكثر مبيعًا (bestseller)" : "bestseller"} checked={form.tags.includes("bestseller")} onChange={(v) => setForm({ ...form, tags: v ? [...form.tags.filter(t=>t!=="bestseller"), "bestseller"] : form.tags.filter((t) => t !== "bestseller") })} />
             </div>
             <div className="flex flex-wrap gap-4 pt-2">
-              <Check label={lang === "ar" ? "منشور (نشط)" : "Published (active)"} checked={form.active} onChange={(v) => setForm({ ...form, active: v })} />
-              <Check label={lang === "ar" ? "مميز" : "Featured"} checked={form.featured} onChange={(v) => setForm({ ...form, featured: v })} />
-              <Check label={lang === "ar" ? "الأكثر مبيعاً" : "Bestseller"} checked={form.bestseller} onChange={(v) => setForm({ ...form, bestseller: v })} />
+              <Check label={lang === "ar" ? "منشور (ظاهر في المتجر)" : "Published (visible in store)"} checked={form.active} onChange={(v) => setForm({ ...form, active: v })} />
+              <Check label={lang === "ar" ? "منتج مميّز" : "Featured"} checked={form.featured} onChange={(v) => setForm({ ...form, featured: v })} />
+              <Check label={lang === "ar" ? "الأكثر مبيعًا" : "Bestseller"} checked={form.bestseller} onChange={(v) => setForm({ ...form, bestseller: v })} />
             </div>
           </div>
         </div>
 
         <div className="flex gap-2 flex-wrap">
-          <Btn type="submit" tone="primary" disabled={saving}>{saving ? "..." : (editingId ? (lang === "ar" ? "حفظ المنتج" : "Save product") : (lang === "ar" ? "إنشاء المنتج" : "Create product"))}</Btn>
+          <Btn type="submit" tone="primary" disabled={saving}>{saving ? "..." : (editingId ? (lang === "ar" ? "حفظ التعديلات" : "Save product") : (lang === "ar" ? "إضافة المنتج" : "Create product"))}</Btn>
           {editingId && <Btn type="button" onClick={reset}>{lang === "ar" ? "إلغاء" : "Cancel"}</Btn>}
         </div>
       </form>
+
       {editing && (
         <div className="rounded-3xl border border-line dark:border-[#2e2822] bg-white dark:bg-[#171412] p-5 soft-shadow">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
-              <h3 className="font-display text-lg font-bold text-ink dark:text-[#f3ede3]">{lang === "ar" ? "طµظˆط± ط§ظ„ظ…ظ†طھط¬" : "Product images"} <span className="text-sm font-normal text-mute dark:text-[#a89f92]">({editing.product_images.length})</span></h3>
-              <p className="mt-1 text-xs text-mute dark:text-[#a89f92]">{lang === "ar" ? "JPEG/PNG/WebP/AVIF ط¨ط­ط¯ ط£ظ‚طµظ‰ 5MB. ظٹطھظ… ط§ظ„ط±ظپط¹ ط¥ظ„ظ‰ Supabase Storage." : "JPEG/PNG/WebP/AVIF, max 5MB each. Uploaded to Supabase Storage."}</p>
+              <h3 className="font-display text-lg font-bold text-ink dark:text-[#f3ede3]">{lang === "ar" ? "صور المنتج" : "Product images"} <span className="text-sm font-normal text-mute dark:text-[#a89f92]">({editing.product_images.length})</span></h3>
+              <p className="mt-1 text-xs text-mute dark:text-[#a89f92]">{lang === "ar" ? "الصيغ المسموحة: JPEG أو PNG أو WebP أو AVIF، بحد أقصى 5 ميجابايت لكل صورة. يتم الرفع إلى Supabase Storage." : "JPEG/PNG/WebP/AVIF, max 5MB each. Uploaded to Supabase Storage."}</p>
             </div>
             <label className={`inline-flex min-h-10 items-center justify-center rounded-full px-4 text-sm font-bold border border-line dark:border-[#2e2822] bg-white dark:bg-[#1c1815] text-ink dark:text-[#f3ede3] cursor-pointer ${imageBusy ? "opacity-60 pointer-events-none" : "hover:bg-sand dark:hover:bg-[#201a15]"}`}>
-              {imageBusy ? "..." : (lang === "ar" ? "ط±ظپط¹ طµظˆط±" : "Upload images")}
+              {imageBusy ? "..." : (lang === "ar" ? "رفع صور" : "Upload images")}
               <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple className="hidden" onChange={(e) => { void uploadImages(e.target.files); e.currentTarget.value = ""; }} />
             </label>
           </div>
-          {editing.product_images.length === 0 ? <p className="mt-4 text-sm text-mute dark:text-[#a89f92]">{lang === "ar" ? "ظ„ط§ طھظˆط¬ط¯ طµظˆط± ط¨ط¹ط¯." : "No images yet."}</p> : (
+          {editing.product_images.length === 0 ? <p className="mt-4 text-sm text-mute dark:text-[#a89f92]">{lang === "ar" ? "لا توجد صور لهذا المنتج بعد." : "No images yet."}</p> : (
             <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {[...editing.product_images].sort((a,b)=>a.position-b.position).map((img, idx, arr) => (
                 <ImageCard key={`${img.id}:${img.alt_en ?? ""}:${img.alt_ar ?? ""}`} img={img} idx={idx} total={arr.length} busy={imageBusy} lang={lang} onMove={moveImage} onDelete={removeImage} onReplace={replaceImage} onSaveAlt={saveAlt} />
@@ -560,41 +591,41 @@ function ProductsManager({ products, categories, onChanged, onError }: { product
       <div className="rounded-3xl border border-line dark:border-[#2e2822] bg-white dark:bg-[#171412] p-5 soft-shadow">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between mb-4">
           <div>
-            <h3 className="font-display text-lg font-bold text-ink dark:text-[#f3ede3]">{lang === "ar" ? "ط§ظ„ظ…ظ†طھط¬ط§طھ" : "Products"} <span className="text-sm font-normal text-mute dark:text-[#a89f92]">({filtered.length})</span></h3>
-            <p className="text-xs text-mute dark:text-[#a89f92] mt-1">{lang === "ar" ? "ط¨ط­ط«طŒ طھطµظپظٹط©طŒ طھط¹ط¯ظٹظ„طŒ ظ†ط´ط±/ط¥ظ„ط؛ط§ط، ظ†ط´ط±طŒ ظˆط­ط°ظپ." : "Search, filter, edit, publish/unpublish, and delete."}</p>
+            <h3 className="font-display text-lg font-bold text-ink dark:text-[#f3ede3]">{lang === "ar" ? "قائمة المنتجات" : "Products"} <span className="text-sm font-normal text-mute dark:text-[#a89f92]">({filtered.length})</span></h3>
+            <p className="text-xs text-mute dark:text-[#a89f92] mt-1">{lang === "ar" ? "ابحث وفلتر وعدّل حالة المنتجات أو احذفها." : "Search, filter, edit, publish/unpublish, and delete."}</p>
           </div>
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4 w-full lg:max-w-4xl">
-            <Input placeholder={lang === "ar" ? "ط¨ط­ط« ط¨ط§ظ„ط§ط³ظ… ط£ظˆ ط§ظ„ظ€ slug..." : "Search name or slug..."} value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} />
+            <Input placeholder={lang === "ar" ? "ابحث بالاسم أو الرابط..." : "Search name or slug..."} value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} />
             <Select value={categoryFilter} onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }}>
-              <option value="all">{lang === "ar" ? "ظƒظ„ ط§ظ„ظپط¦ط§طھ" : "All categories"}</option>
+              <option value="all">{lang === "ar" ? "كل الفئات" : "All categories"}</option>
               {categories.map((c) => <option key={c.id} value={c.id}>{lang === "ar" ? c.name_ar : c.name_en}</option>)}
             </Select>
             <Select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as "all" | "active" | "inactive"); setPage(1); }}>
-              <option value="all">{lang === "ar" ? "ظƒظ„ ط§ظ„ط­ط§ظ„ط§طھ" : "All statuses"}</option>
-              <option value="active">{lang === "ar" ? "ظ…ظ†ط´ظˆط±" : "Published"}</option>
-              <option value="inactive">{lang === "ar" ? "ظ…ط³ظˆط¯ط©" : "Draft"}</option>
+              <option value="all">{lang === "ar" ? "كل الحالات" : "All statuses"}</option>
+              <option value="active">{lang === "ar" ? "منشور" : "Published"}</option>
+              <option value="inactive">{lang === "ar" ? "مسودة" : "Draft"}</option>
             </Select>
             <Select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)}>
-              <option value="newest">{lang === "ar" ? "ط§ظ„ط£ط­ط¯ط«" : "Newest"}</option>
-              <option value="name">{lang === "ar" ? "ط§ظ„ط§ط³ظ…" : "Name"}</option>
-              <option value="price">{lang === "ar" ? "ط§ظ„ط³ط¹ط±" : "Price"}</option>
-              <option value="stock">{lang === "ar" ? "ط§ظ„ظ…ط®ط²ظˆظ†" : "Stock"}</option>
-              <option value="sort_order">{lang === "ar" ? "طھط±طھظٹط¨ ط§ظ„ط¹ط±ط¶" : "Sort order"}</option>
+              <option value="newest">{lang === "ar" ? "الأحدث" : "Newest"}</option>
+              <option value="name">{lang === "ar" ? "الاسم" : "Name"}</option>
+              <option value="price">{lang === "ar" ? "السعر" : "Price"}</option>
+              <option value="stock">{lang === "ar" ? "المخزون" : "Stock"}</option>
+              <option value="sort_order">{lang === "ar" ? "ترتيب العرض" : "Sort order"}</option>
             </Select>
           </div>
         </div>
 
-        {filtered.length === 0 ? <p className="text-sm text-mute dark:text-[#a89f92]">{lang === "ar" ? "ظ„ط§ طھظˆط¬ط¯ ظ…ظ†طھط¬ط§طھ ظ…ط·ط§ط¨ظ‚ط©." : "No matching products."}</p> : (
+        {filtered.length === 0 ? <p className="text-sm text-mute dark:text-[#a89f92]">{lang === "ar" ? "لا توجد منتجات مطابقة." : "No matching products."}</p> : (
           <>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1100px] text-sm">
-                <thead><tr className="text-left border-b border-line dark:border-[#2e2822] text-mute dark:text-[#a89f92]">
-                  <th className="py-2 pe-3">{lang === "ar" ? "ط§ظ„ظ…ظ†طھط¬" : "Product"}</th>
-                  <th className="py-2 pe-3">{lang === "ar" ? "ط§ظ„ظپط¦ط©" : "Category"}</th>
-                  <th className="py-2 pe-3">{lang === "ar" ? "ط§ظ„ط³ط¹ط±" : "Price"}</th>
-                  <th className="py-2 pe-3">{lang === "ar" ? "ط§ظ„ظ…ط®ط²ظˆظ†" : "Stock"}</th>
-                  <th className="py-2 pe-3">{lang === "ar" ? "ط§ظ„ط­ط§ظ„ط©" : "Status"}</th>
-                  <th className="py-2">{lang === "ar" ? "ط¥ط¬ط±ط§ط،ط§طھ" : "Actions"}</th>
+                <thead><tr className="text-start border-b border-line dark:border-[#2e2822] text-mute dark:text-[#a89f92]">
+                  <th className="py-2 pe-3">{lang === "ar" ? "المنتج" : "Product"}</th>
+                  <th className="py-2 pe-3">{lang === "ar" ? "الفئة" : "Category"}</th>
+                  <th className="py-2 pe-3">{lang === "ar" ? "السعر" : "Price"}</th>
+                  <th className="py-2 pe-3">{lang === "ar" ? "المخزون" : "Stock"}</th>
+                  <th className="py-2 pe-3">{lang === "ar" ? "الحالة" : "Status"}</th>
+                  <th className="py-2">{lang === "ar" ? "الإجراءات" : "Actions"}</th>
                 </tr></thead>
                 <tbody>
                   {paged.map((p) => {
@@ -608,29 +639,29 @@ function ProductsManager({ products, categories, onChanged, onError }: { product
                           <div className="text-xs text-mute dark:text-[#a89f92]">{p.name_ar}</div>
                           <div className="text-xs text-mute dark:text-[#a89f92]">{p.slug}</div>
                         </td>
-                        <td className="py-3 pe-3">{cat ? (lang === "ar" ? cat.name_ar : cat.name_en) : <span className="text-mute dark:text-[#a89f92]">â€”</span>}</td>
+                        <td className="py-3 pe-3">{cat ? (lang === "ar" ? cat.name_ar : cat.name_en) : <span className="text-mute dark:text-[#a89f92]">—</span>}</td>
                         <td className="py-3 pe-3">
-                          <div>{Number(p.price).toFixed(2)}</div>
-                          {p.sale_price != null && p.sale_price !== "" ? <div className="text-xs text-green-700 dark:text-green-400">Sale {Number(p.sale_price).toFixed(2)}</div> : null}
+                          <div>{Number(p.price).toFixed(2)} {lang === "ar" ? "ج.م" : "EGP"}</div>
+                          {p.sale_price != null && p.sale_price !== "" ? <div className="text-xs text-green-700 dark:text-green-400">{lang === "ar" ? "بعد الخصم:" : "Sale:"} {Number(p.sale_price).toFixed(2)}</div> : null}
                         </td>
                         <td className="py-3 pe-3">
                           <div className={out ? "text-red-600 dark:text-red-400 font-semibold" : low ? "text-amber-700 dark:text-amber-400 font-semibold" : ""}>{p.stock}</div>
-                          {out ? <div className="text-xs text-red-600 dark:text-red-400">{lang === "ar" ? "ظ†ظپط¯" : "Out"}</div> : low ? <div className="text-xs text-amber-700 dark:text-amber-400">{lang === "ar" ? "ظ…ظ†ط®ظپط¶" : "Low"}</div> : null}
+                          {out ? <div className="text-xs text-red-600 dark:text-red-400">{lang === "ar" ? "نفد المخزون" : "Out of stock"}</div> : low ? <div className="text-xs text-amber-700 dark:text-amber-400">{lang === "ar" ? "مخزون منخفض" : "Low stock"}</div> : null}
                         </td>
                         <td className="py-3 pe-3">
                           <div className="flex flex-wrap gap-2 text-xs">
-                            {p.active ? <span className="rounded-full bg-green-100 text-green-800 dark:bg-green-950/30 dark:text-green-300 px-2 py-0.5">{lang === "ar" ? "ظ…ظ†ط´ظˆط±" : "Published"}</span> : <span className="rounded-full bg-sand text-mute dark:bg-[#201a15] dark:text-[#a89f92] px-2 py-0.5">{lang === "ar" ? "ظ…ط³ظˆط¯ط©" : "Draft"}</span>}
-                            {p.featured && <span className="rounded-full bg-[#f6efe3] text-bronze dark:bg-[#2a2118] px-2 py-0.5">Featured</span>}
-                            {p.bestseller && <span className="rounded-full bg-[#f6efe3] text-bronze dark:bg-[#2a2118] px-2 py-0.5">Bestseller</span>}
+                            {p.active ? <span className="rounded-full bg-green-100 text-green-800 dark:bg-green-950/30 dark:text-green-300 px-2 py-0.5">{lang === "ar" ? "منشور" : "Published"}</span> : <span className="rounded-full bg-sand text-mute dark:bg-[#201a15] dark:text-[#a89f92] px-2 py-0.5">{lang === "ar" ? "مسودة" : "Draft"}</span>}
+                            {p.featured && <span className="rounded-full bg-[#f6efe3] text-bronze dark:bg-[#2a2118] px-2 py-0.5">{lang === "ar" ? "مميّز" : "Featured"}</span>}
+                            {p.bestseller && <span className="rounded-full bg-[#f6efe3] text-bronze dark:bg-[#2a2118] px-2 py-0.5">{lang === "ar" ? "الأكثر مبيعًا" : "Bestseller"}</span>}
                           </div>
                         </td>
                         <td className="py-3">
                           <div className="flex flex-wrap gap-2">
-                            <Btn type="button" onClick={() => startEdit(p)}>{lang === "ar" ? "طھط¹ط¯ظٹظ„" : "Edit"}</Btn>
-                            <Btn type="button" onClick={() => void toggle(p, { active: !p.active })}>{p.active ? (lang === "ar" ? "ط¥ظ„ط؛ط§ط، ط§ظ„ظ†ط´ط±" : "Unpublish") : (lang === "ar" ? "ظ†ط´ط±" : "Publish")}</Btn>
-                            <Btn type="button" onClick={() => void toggle(p, { featured: !p.featured })}>{p.featured ? (lang === "ar" ? "ط¥ط²ط§ظ„ط© ط§ظ„طھظ…ظٹظٹط²" : "Unfeature") : (lang === "ar" ? "طھظ…ظٹظٹط²" : "Feature")}</Btn>
-                            <Btn type="button" onClick={() => void toggle(p, { bestseller: !p.bestseller })}>{p.bestseller ? (lang === "ar" ? "ط¥ط²ط§ظ„ط© ط§ظ„ط£ظƒط«ط± ظ…ط¨ظٹط¹ط§ظ‹" : "Unmark best") : "Bestseller"}</Btn>
-                            <Btn type="button" tone="danger" onClick={() => void remove(p)}>{lang === "ar" ? "ط­ط°ظپ" : "Delete"}</Btn>
+                            <Btn type="button" onClick={() => startEdit(p)}>{lang === "ar" ? "تعديل" : "Edit"}</Btn>
+                            <Btn type="button" onClick={() => void toggle(p, { active: !p.active })}>{p.active ? (lang === "ar" ? "إلغاء النشر" : "Unpublish") : (lang === "ar" ? "نشر" : "Publish")}</Btn>
+                            <Btn type="button" onClick={() => void toggle(p, { featured: !p.featured })}>{p.featured ? (lang === "ar" ? "إلغاء التمييز" : "Unfeature") : (lang === "ar" ? "تمييز كمميّز" : "Feature")}</Btn>
+                            <Btn type="button" onClick={() => void toggle(p, { bestseller: !p.bestseller })}>{p.bestseller ? (lang === "ar" ? "إلغاء الأكثر مبيعًا" : "Unmark bestseller") : (lang === "ar" ? "تعيين كالأكثر مبيعًا" : "Bestseller")}</Btn>
+                            <Btn type="button" tone="danger" onClick={() => void remove(p)}>{lang === "ar" ? "حذف" : "Delete"}</Btn>
                           </div>
                         </td>
                       </tr>
@@ -640,10 +671,10 @@ function ProductsManager({ products, categories, onChanged, onError }: { product
               </table>
             </div>
             <div className="mt-4 flex items-center justify-between gap-3 flex-wrap text-sm">
-              <div className="text-mute dark:text-[#a89f92]">{lang === "ar" ? `طµظپط­ط© ${safePage} ظ…ظ† ${totalPages}` : `Page ${safePage} of ${totalPages}`}</div>
+              <div className="text-mute dark:text-[#a89f92]">{lang === "ar" ? `صفحة ${safePage} من ${totalPages}` : `Page ${safePage} of ${totalPages}`}</div>
               <div className="flex gap-2">
-                <Btn type="button" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>{lang === "ar" ? "ط§ظ„ط³ط§ط¨ظ‚" : "Previous"}</Btn>
-                <Btn type="button" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>{lang === "ar" ? "ط§ظ„طھط§ظ„ظٹ" : "Next"}</Btn>
+                <Btn type="button" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>{lang === "ar" ? "السابق" : "Previous"}</Btn>
+                <Btn type="button" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>{lang === "ar" ? "التالي" : "Next"}</Btn>
               </div>
             </div>
           </>
@@ -658,23 +689,22 @@ function ImageCard({ img, idx, total, busy, lang, onMove, onDelete, onReplace, o
   const [altAr, setAltAr] = useState(img.alt_ar ?? "");
   return (
     <div className="rounded-2xl border border-line dark:border-[#2e2822] overflow-hidden bg-cream dark:bg-[#141210]">
-      <img src={img.url} alt={altEn || altAr || "Product image"} className="h-48 w-full object-cover bg-sand dark:bg-[#201a15]" loading="lazy" />
+      <img src={img.url} alt={altEn || altAr || (lang === "ar" ? "صورة المنتج" : "Product image")} className="h-48 w-full object-cover bg-sand dark:bg-[#201a15]" loading="lazy" />
       <div className="p-3 grid gap-2">
-        <div className="text-xs text-mute dark:text-[#a89f92]">#{idx + 1} / {total}</div>
-        <Input value={altEn} onChange={(e) => setAltEn(e.target.value)} placeholder={lang === "ar" ? "ظ†طµ ط¨ط¯ظٹظ„ (EN)" : "Alt text (EN)"} />
-        <Input value={altAr} onChange={(e) => setAltAr(e.target.value)} placeholder={lang === "ar" ? "ظ†طµ ط¨ط¯ظٹظ„ (AR)" : "Alt text (AR)"} />
+        <div className="text-xs text-mute dark:text-[#a89f92]">{lang === "ar" ? `صورة ${idx + 1} من ${total}` : `Image ${idx + 1} of ${total}`}</div>
+        <Input value={altEn} onChange={(e) => setAltEn(e.target.value)} placeholder={lang === "ar" ? "النص البديل (بالإنجليزية)" : "Alt text (English)"} />
+        <Input value={altAr} onChange={(e) => setAltAr(e.target.value)} placeholder={lang === "ar" ? "النص البديل (بالعربية)" : "Alt text (Arabic)"} />
         <div className="flex flex-wrap gap-2">
-          <Btn type="button" disabled={busy} onClick={() => void onSaveAlt(img.id, altEn, altAr)}>{lang === "ar" ? "ط­ظپط¸ ط§ظ„ظ†طµ" : "Save alt"}</Btn>
-          <Btn type="button" disabled={busy || idx === 0} onClick={() => void onMove(img.id, -1)}>{lang === "ar" ? "ط£ط¹ظ„ظ‰" : "Up"}</Btn>
-          <Btn type="button" disabled={busy || idx === total - 1} onClick={() => void onMove(img.id, 1)}>{lang === "ar" ? "ط£ط³ظپظ„" : "Down"}</Btn>
+          <Btn type="button" disabled={busy} onClick={() => void onSaveAlt(img.id, altEn, altAr)}>{lang === "ar" ? "حفظ النص البديل" : "Save alt text"}</Btn>
+          <Btn type="button" disabled={busy || idx === 0} onClick={() => void onMove(img.id, -1)}>{lang === "ar" ? "لأعلى" : "Up"}</Btn>
+          <Btn type="button" disabled={busy || idx === total - 1} onClick={() => void onMove(img.id, 1)}>{lang === "ar" ? "لأسفل" : "Down"}</Btn>
           <label className={`inline-flex min-h-10 items-center justify-center rounded-full px-4 text-sm font-bold border border-line dark:border-[#2e2822] bg-white dark:bg-[#1c1815] text-ink dark:text-[#f3ede3] cursor-pointer ${busy ? "opacity-60 pointer-events-none" : "hover:bg-sand dark:hover:bg-[#201a15]"}`}>
-            {lang === "ar" ? "ط§ط³طھط¨ط¯ط§ظ„" : "Replace"}
+            {lang === "ar" ? "استبدال" : "Replace"}
             <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" className="hidden" onChange={(e) => { void onReplace(img.id, e.target.files?.[0] ?? null); e.currentTarget.value = ""; }} />
           </label>
-          <Btn type="button" tone="danger" disabled={busy} onClick={() => void onDelete(img.id)}>{lang === "ar" ? "ط­ط°ظپ" : "Delete"}</Btn>
+          <Btn type="button" tone="danger" disabled={busy} onClick={() => void onDelete(img.id)}>{lang === "ar" ? "حذف" : "Delete"}</Btn>
         </div>
       </div>
     </div>
   );
 }
-
